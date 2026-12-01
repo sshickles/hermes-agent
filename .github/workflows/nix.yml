@@ -57,7 +57,7 @@ jobs:
   # flake turns main red after the merge.
   detect:
     name: Detect affected areas
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ github.repository == 'NousResearch/hermes-agent' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     outputs:
       nix: ${{ steps.classify.outputs.nix }}
@@ -73,11 +73,13 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
+  # Forks lack the upstream Nix store cache and large build runners. Keep
+  # detection active there, but reserve both dependency builds for upstream.
   pnpm-deps-hash:
     name: pnpm deps hash
     needs: [detect]
-    if: needs.detect.outputs.nix == 'true' || inputs.release == true
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    if: github.repository == 'NousResearch/hermes-agent' && (needs.detect.outputs.nix == 'true' || inputs.release == true)
+    runs-on: ${{ github.repository == 'NousResearch/hermes-agent' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a  # v1
@@ -103,14 +105,14 @@ jobs:
   flake-check:
     name: nix flake check
     needs: [detect]
-    # Release runs force the lane: a stable candidate must build the flake
+    # Upstream release runs force the lane: a stable candidate must build the flake
     # no matter what its diff touches.
-    if: needs.detect.outputs.nix == 'true' || inputs.release == true
+    if: github.repository == 'NousResearch/hermes-agent' && (needs.detect.outputs.nix == 'true' || inputs.release == true)
     # The build compiles the package and its whole dependency closure, so this
     # takes minutes and not seconds when the cache misses. `nix flake check`
     # builds 21 checks, and --max-jobs defaults to the core count. It uses the
     # wider runner with no more configuration.
-    runs-on: blacksmith-32vcpu-ubuntu-2404
+    runs-on: ${{ github.repository == 'NousResearch/hermes-agent' && 'blacksmith-32vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
       - name: Checkout code
